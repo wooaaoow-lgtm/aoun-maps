@@ -71,5 +71,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view maps-v1 >/dev/null 2>&1 || gh release create maps-v1 --title "حزم الخرائط" --notes "حزم خرائط للعمل بدون إنترنت"
+          gh release view maps-v1 >/dev/null 2>&1 || gh release create maps-v1 --title "حزم الخرائط" --notes "حزم خرائط للعمل بدون إنترنت" || true
+          rm -f dist/manifest.json
           gh release upload maps-v1 dist/* --clobber
+
+  manifest:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: maps-manifest
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: تحديث قائمة الحزم
+        working-directory: maps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p m
+          gh release download maps-v1 -p '*-meta.json' -D m --clobber || true
+          # المناطق القديمة قبل ملفات الوصف: نحوّلها من manifest الحالي
+          gh release download maps-v1 -p manifest.json -D old --clobber || true
+          python3 - <<'PY'
+          import json, os
+          if os.path.exists("old/manifest.json"):
+              man = json.load(open("old/manifest.json", encoding="utf-8"))
+              for k, r in man.get("regions", {}).items():
+                  f = f"m/{k}-meta.json"
+                  if not os.path.exists(f):
+                      json.dump({"key": k, **r, "attribution": man.get("attribution", {})}, open(f, "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+          python3 compose.py m
+          gh release upload maps-v1 m/manifest.json --clobber

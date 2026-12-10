@@ -39,3 +39,7 @@ man["attribution"] = {
     "towers": "© OpenStreetMap contributors (قد لا تشمل كل الأبراج)",
 }
 json.dump(man, open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+# ملف وصف المنطقة وحدها (يُجمع منه manifest.json بعد كل بناء — حتى لا تتعارض البناءات المتوازية)
+meta = {"key": key, **man["regions"][key], "attribution": man["attribution"]}
+json.dump(meta, open(os.path.join(dist, f"{key}-meta.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
