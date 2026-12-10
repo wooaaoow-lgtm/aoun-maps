@@ -5,7 +5,7 @@ work, key, dist = sys.argv[1:4]
 regions = json.load(open(os.path.join(os.path.dirname(__file__), "regions.json"), encoding="utf-8"))
 os.makedirs(dist, exist_ok=True)
 layers = {}
-for layer in ("streets", "satellite", "terrain"):
+for layer in ("streets", "satellite", "terrain", "labels"):
     src = os.path.join(work, layer)
     if not os.path.isdir(src): continue
     name = f"{key}-{layer}.zip"
@@ -19,12 +19,23 @@ for layer in ("streets", "satellite", "terrain"):
                 zs.add(int(rel.split("/")[0])); count += 1
     layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs)}
     print(name, layers[layer], flush=True)
+tw = os.path.join(work, "towers", f"{key}.json")
+if os.path.exists(tw):
+    import shutil
+    name = f"{key}-towers.json"
+    shutil.copy(tw, os.path.join(dist, name))
+    layers["towers"] = {"file": name, "size": os.path.getsize(tw), "count": len(json.load(open(tw, encoding="utf-8")))}
+    print(name, layers["towers"], flush=True)
 man_path = os.path.join(dist, "manifest.json")
 man = json.load(open(man_path, encoding="utf-8")) if os.path.exists(man_path) else {"version": 1, "regions": {}}
-man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "layers": layers}
+old = man["regions"].get(key, {}).get("layers", {})
+old.update(layers)  # نحدّث الطبقات المبنية فقط ونبقي الباقي كما هو
+man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "layers": old}
 man["attribution"] = {
     "streets": "© OpenStreetMap contributors · Protomaps",
     "satellite": "Sentinel-2 cloudless 2016 — s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
     "terrain": "Terrain Tiles (Mapzen / AWS Open Data) — SRTM, GMTED, ETOPO1",
+    "labels": "© OpenStreetMap contributors · Protomaps",
+    "towers": "© OpenStreetMap contributors (قد لا تشمل كل الأبراج)",
 }
 json.dump(man, open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

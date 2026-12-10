@@ -11,6 +11,9 @@ const [pmPath, fontsDir, spritesDir, outDir, bboxStr, minZs, maxZs] = process.ar
 const bbox = bboxStr.split(",").map(Number);
 const minZ = Number(minZs), maxZ = Number(maxZs);
 const WORKERS = Number(process.env.WORKERS || 4);
+// MODE=labels: أسماء فقط بخلفية شفافة (تُعرض فوق الأقمار الصناعية والتضاريس)
+const LABELS = process.env.MODE === "labels";
+const NAMES = process.env.NAMES; // ملف أسماء الجبال والأودية من OpenStreetMap
 const RATIO = 2; // صور 512 بكسل لشاشات الجوال الحادة
 
 class NodeSource {
@@ -26,14 +29,37 @@ const pm = new PMTiles(new NodeSource(pmPath));
 const header = await pm.getHeader();
 const dataMaxZ = header.maxZoom;
 
+let baseLayers = layers("protomaps", namedFlavor("light"), { lang: "ar" });
+const sources = { protomaps: { type: "vector", tiles: ["pmt://{z}/{x}/{y}"], maxzoom: dataMaxZ, minzoom: 0 } };
+const halo = LABELS ? { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.8 } : null;
+if (LABELS) {
+  baseLayers = baseLayers.filter((l) => l.type === "symbol" && !["roads_oneway", "address_label"].includes(l.id)).map((l) => ({ ...l, paint: { ...(l.paint || {}), ...halo } }));
+}
+const extra = [];
+if (NAMES && fs.existsSync(NAMES)) {
+  sources.aoun = { type: "geojson", data: JSON.parse(fs.readFileSync(NAMES, "utf8")) };
+  const isLine = ["==", ["geometry-type"], "LineString"];
+  const water = ["in", ["get", "kind"], ["literal", ["wadi", "stream", "river", "valley"]]];
+  const relief = ["in", ["get", "kind"], ["literal", ["peak", "hill", "ridge", "saddle", "cliff", "volcano"]]];
+  const wadiPaint = LABELS ? { "text-color": "#bfe3ff", "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.8 } : { "text-color": "#2a6fb0", "text-halo-color": "#ffffff", "text-halo-width": 1.6 };
+  const reliefPaint = LABELS ? { "text-color": "#ffe2b0", "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.8 } : { "text-color": "#7a4a1c", "text-halo-color": "#ffffff", "text-halo-width": 1.6 };
+  extra.push(
+    { id: "aoun-wadi-line", type: "symbol", source: "aoun", minzoom: 10, filter: ["all", water, isLine],
+      layout: { "symbol-placement": "line", "text-field": ["get", "label"], "text-font": ["Noto Sans Medium"], "text-size": 13, "symbol-spacing": 350 }, paint: wadiPaint },
+    { id: "aoun-wadi-point", type: "symbol", source: "aoun", minzoom: 10, filter: ["all", water, ["!", isLine]],
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Medium"], "text-size": 13 }, paint: wadiPaint },
+    { id: "aoun-relief-dot", type: "circle", source: "aoun", minzoom: 9, filter: ["all", relief, ["==", ["geometry-type"], "Point"]],
+      paint: { "circle-radius": 3, "circle-color": "#7a4a1c", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1 } },
+    { id: "aoun-relief", type: "symbol", source: "aoun", minzoom: 9, filter: relief,
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Medium"], "text-size": 13, "text-offset": [0, 0.9], "text-anchor": "top" }, paint: reliefPaint },
+  );
+}
 const style = {
   version: 8,
   glyphs: "glyph://{fontstack}/{range}",
   sprite: "sprite://light",
-  sources: {
-    protomaps: { type: "vector", tiles: ["pmt://{z}/{x}/{y}"], maxzoom: dataMaxZ, minzoom: 0 },
-  },
-  layers: layers("protomaps", namedFlavor("light"), { lang: "ar" }),
+  sources,
+  layers: [...baseLayers, ...extra],
 };
 
 function request(req, cb) {
@@ -95,18 +121,25 @@ async function worker() {
       continue;
     }
     const W = size * RATIO;
-    const img = sharp(buf, { raw: { width: W, height: W, channels: 4 } });
-    const raw = await img.toBuffer();
+    const raw = await sharp(buf, { raw: { width: W, height: W, channels: 4, premultiplied: true } }).raw().toBuffer();
     for (let dx = 0; dx < j.m; dx++) for (let dy = 0; dy < j.m; dy++) {
       const x = j.mx + dx, y = j.my + dy;
       if (x < j.x0 || x > j.x1 || y < j.y0 || y > j.y1) continue;
+      const T = 256 * RATIO, left = dx * T, top = dy * T;
+      if (LABELS) {
+        // نتخطى البلاطة الشفافة بالكامل (لا أسماء فيها)
+        let any = false;
+        for (let r = top; r < top + T && !any; r++) {
+          const row = r * W * 4;
+          for (let c = left; c < left + T; c++) if (raw[row + c * 4 + 3] > 8) { any = true; break; }
+        }
+        if (!any) continue;
+      }
       const dir = path.join(outDir, String(j.z), String(x));
       fs.mkdirSync(dir, { recursive: true });
-      await sharp(raw, { raw: { width: W, height: W, channels: 4 } })
-        .extract({ left: dx * 256 * RATIO, top: dy * 256 * RATIO, width: 256 * RATIO, height: 256 * RATIO })
-        .removeAlpha()
-        .png({ palette: true, quality: 85, compressionLevel: 9 })
-        .toFile(path.join(dir, String(y)));
+      let tile = sharp(raw, { raw: { width: W, height: W, channels: 4 } }).extract({ left, top, width: T, height: T });
+      if (!LABELS) tile = tile.removeAlpha();
+      await tile.png({ palette: true, quality: LABELS ? 90 : 85, compressionLevel: 9 }).toFile(path.join(dir, String(y)));
       tiles++;
     }
     if (++done % 50 === 0) console.log(`streets ${done} metatiles, ${tiles} tiles`);

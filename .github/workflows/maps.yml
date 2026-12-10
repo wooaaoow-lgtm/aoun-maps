@@ -9,6 +9,9 @@ on:
         description: "تجربة سريعة بتكبير منخفض"
         type: boolean
         default: false
+      layers:
+        description: "الطبقات (اتركها فارغة للكل)"
+        default: ""
       publish:
         description: "نشر الحزمة في الإصدار maps-v1"
         type: boolean
@@ -35,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libopengl0 libegl1 libgles2 libglx0 libcurl4 libicu74 libjpeg-turbo8 libpng16-16t64 libwebp7 libuv1t64 >/dev/null
+          sudo apt-get install -y -qq xvfb libopengl0 libegl1 libgles2 libglx0 libcurl4 libicu74 libjpeg-turbo8 libpng16-16t64 libwebp7 libuv1t64 osmium-tool >/dev/null
           pip install -q numpy pillow scipy
           npm install --no-audit --no-fund
           gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
@@ -45,7 +48,14 @@ jobs:
           ls sprites
       - name: البناء
         working-directory: maps
-        run: ./build.sh "${{ inputs.region }}" ${{ inputs.test && 'test' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYERS: ${{ inputs.layers }}
+        run: |
+          [ -z "$LAYERS" ] && unset LAYERS
+          mkdir -p dist
+          gh release download maps-v1 -p manifest.json -D dist 2>/dev/null || true
+          ./build.sh "${{ inputs.region }}" ${{ inputs.test && 'test' || '' }}
       - name: عينة للمراجعة (تُرفع لفرع maps-preview)
         working-directory: maps
         run: |
