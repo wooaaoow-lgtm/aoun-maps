@@ -1,0 +1,65 @@
+name: بناء حزم الخرائط
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: "المنطقة (من maps/regions.json)"
+        default: hail
+      test:
+        description: "تجربة سريعة بتكبير منخفض"
+        type: boolean
+        default: false
+      publish:
+        description: "نشر الحزمة في الإصدار maps-v1"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: الأدوات
+        working-directory: maps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libopengl0 libegl1 libgles2 libglx0 libcurl4 libicu74 libjpeg-turbo8 libpng16-16t64 libwebp7 libuv1t64 >/dev/null
+          pip install -q numpy pillow scipy
+          npm install --no-audit --no-fund
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
+          tar xzf pmtiles.tgz pmtiles && rm pmtiles.tgz && ./pmtiles version
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/protomaps/basemaps-assets assets
+          cd assets && git sparse-checkout set "fonts/Noto Sans Regular" "fonts/Noto Sans Medium" "fonts/Noto Sans Italic" sprites
+          ls sprites
+      - name: البناء
+        working-directory: maps
+        run: ./build.sh "${{ inputs.region }}" ${{ inputs.test && 'test' || '' }}
+      - name: عينة للمراجعة (تُرفع لفرع maps-preview)
+        working-directory: maps
+        run: |
+          python3 preview.py "${{ inputs.region }}" preview
+          ls -la dist preview
+          cd preview
+          git init -q -b maps-preview && git add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "preview ${{ inputs.region }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" maps-preview
+      - name: النشر
+        if: inputs.publish
+        working-directory: maps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view maps-v1 >/dev/null 2>&1 || gh release create maps-v1 --title "حزم الخرائط" --notes "حزم خرائط للعمل بدون إنترنت"
+          gh release upload maps-v1 dist/* --clobber

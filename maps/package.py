@@ -1,0 +1,30 @@
+"""تجميع كل طبقة في ملف zip (بدون ضغط — الصور مضغوطة أصلًا) + manifest.json
+الاستخدام: python package.py <work-dir> <region-key> <dist-dir>"""
+import json, os, sys, zipfile
+work, key, dist = sys.argv[1:4]
+regions = json.load(open(os.path.join(os.path.dirname(__file__), "regions.json"), encoding="utf-8"))
+os.makedirs(dist, exist_ok=True)
+layers = {}
+for layer in ("streets", "satellite", "terrain"):
+    src = os.path.join(work, layer)
+    if not os.path.isdir(src): continue
+    name = f"{key}-{layer}.zip"
+    zs, count = set(), 0
+    with zipfile.ZipFile(os.path.join(dist, name), "w", zipfile.ZIP_STORED) as z:
+        for root, _, files in os.walk(src):
+            for f in files:
+                p = os.path.join(root, f)
+                rel = os.path.relpath(p, src).replace(os.sep, "/")
+                z.write(p, rel)
+                zs.add(int(rel.split("/")[0])); count += 1
+    layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs)}
+    print(name, layers[layer], flush=True)
+man_path = os.path.join(dist, "manifest.json")
+man = json.load(open(man_path, encoding="utf-8")) if os.path.exists(man_path) else {"version": 1, "regions": {}}
+man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "layers": layers}
+man["attribution"] = {
+    "streets": "© OpenStreetMap contributors · Protomaps",
+    "satellite": "Sentinel-2 cloudless 2016 — s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
+    "terrain": "Terrain Tiles (Mapzen / AWS Open Data) — SRTM, GMTED, ETOPO1",
+}
+json.dump(man, open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
