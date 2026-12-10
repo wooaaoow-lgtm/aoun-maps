@@ -18,7 +18,7 @@ WORK="${WORK:-work/$REGION}"; mkdir -p "$WORK" dist
 
 # أسماء الجبال والأودية + أبراج الاتصالات من OpenStreetMap
 if has labels || has towers || has streets; then
-  [ -f work/gcc.osm.pbf ] || curl -sfL -o work/gcc.osm.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+  [ -f work/gcc.osm.pbf ] || curl -sfL --retry 6 --retry-delay 30 --retry-all-errors -o work/gcc.osm.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
   osmium extract -b "$BBOX" work/gcc.osm.pbf -o "$WORK/area.osm.pbf" --overwrite
   osmium tags-filter "$WORK/area.osm.pbf" \
     nwr/natural=peak,hill,valley,saddle,ridge,cliff,volcano nwr/waterway=wadi,stream,river \
