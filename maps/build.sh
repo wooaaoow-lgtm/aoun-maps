@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 REGION="$1"; TEST="${2:-}"
 LAYERS="${LAYERS:-streets satellite terrain labels towers water}"
+# الأبراج والمياه في حزمة المملكة فقط (منعًا للتكرار في حزم المناطق)
+if [ "${REGION:-${1:-}}" != "ksa" ]; then LAYERS="${LAYERS// towers/}"; fi
 has() { [[ " $LAYERS " == *" $1 "* ]]; }
 BBOX=$(python3 -c "import json;print(','.join(map(str,json.load(open('regions.json'))['$REGION']['bbox'])))")
 # الحدود القصوى للتكبير (التطبيق يكبّر ما بعدها تلقائيًا)
