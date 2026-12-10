@@ -19,24 +19,26 @@ for layer in ("streets", "satellite", "terrain", "labels"):
                 zs.add(int(rel.split("/")[0])); count += 1
     layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs)}
     print(name, layers[layer], flush=True)
-tw = os.path.join(work, "towers", f"{key}.json")
-if os.path.exists(tw):
-    import shutil
-    name = f"{key}-towers.json"
-    shutil.copy(tw, os.path.join(dist, name))
-    layers["towers"] = {"file": name, "size": os.path.getsize(tw), "count": len(json.load(open(tw, encoding="utf-8")))}
-    print(name, layers["towers"], flush=True)
+import shutil
+for jl in ("towers", "water"):
+    tw = os.path.join(work, jl, f"{key}.json")
+    if os.path.exists(tw):
+        name = f"{key}-{jl}.json"
+        shutil.copy(tw, os.path.join(dist, name))
+        layers[jl] = {"file": name, "size": os.path.getsize(tw), "count": len(json.load(open(tw, encoding="utf-8")))}
+        print(name, layers[jl], flush=True)
 man_path = os.path.join(dist, "manifest.json")
 man = json.load(open(man_path, encoding="utf-8")) if os.path.exists(man_path) else {"version": 1, "regions": {}}
 old = man["regions"].get(key, {}).get("layers", {})
 old.update(layers)  # نحدّث الطبقات المبنية فقط ونبقي الباقي كما هو
-man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "layers": old}
+man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "order": regions[key].get("order", 999), "layers": old}
 man["attribution"] = {
     "streets": "© OpenStreetMap contributors · Protomaps",
     "satellite": "Sentinel-2 cloudless 2016 — s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
     "terrain": "Terrain Tiles (Mapzen / AWS Open Data) — SRTM, GMTED, ETOPO1",
     "labels": "© OpenStreetMap contributors · Protomaps",
-    "towers": "© OpenStreetMap contributors (قد لا تشمل كل الأبراج)",
+    "towers": "© OpenStreetMap contributors — قد لا تشمل كل الأبراج، وقد تختلف مواقعها",
+    "water": "© OpenStreetMap contributors — مواقع المياه للاسترشاد فقط، وقد تختلف عن الواقع أو يتغير حالها. يُرجى التأكد منها ميدانيًا قبل الاعتماد عليها.",
 }
 json.dump(man, open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 

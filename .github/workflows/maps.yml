@@ -3,8 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       region:
-        description: "المنطقة (من maps/regions.json)"
+        description: "المنطقة أو عدة مناطق مفصولة بفاصلة (من maps/regions.json)، أو all للكل"
         default: hail
+      parallel:
+        description: "عدد المناطق التي تُبنى في نفس الوقت"
+        default: "5"
       test:
         description: "تجربة سريعة بتكبير منخفض"
         type: boolean
@@ -21,9 +24,31 @@ permissions:
   contents: write
 
 jobs:
+  prep:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.l.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          regions = json.load(open("maps/regions.json", encoding="utf-8"))
+          want = "${{ inputs.region }}".strip()
+          keys = sorted(regions, key=lambda k: regions[k].get("order", 999)) if want == "all" else [k.strip() for k in want.split(",") if k.strip() in regions]
+          print("list=" + json.dumps(keys))
+          PY
+
   build:
+    needs: prep
     runs-on: ubuntu-24.04
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        region: ${{ fromJSON(needs.prep.outputs.list) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,15 +80,16 @@ jobs:
           [ -z "$LAYERS" ] && unset LAYERS
           mkdir -p dist
           gh release download maps-v1 -p manifest.json -D dist 2>/dev/null || true
-          ./build.sh "${{ inputs.region }}" ${{ inputs.test && 'test' || '' }}
+          ./build.sh "${{ matrix.region }}" ${{ inputs.test && 'test' || '' }}
       - name: عينة للمراجعة (تُرفع لفرع maps-preview)
+        continue-on-error: true
         working-directory: maps
         run: |
-          python3 preview.py "${{ inputs.region }}" preview
+          python3 preview.py "${{ matrix.region }}" preview
           ls -la dist preview
           cd preview
           git init -q -b maps-preview && git add -A
-          git -c user.name=ci -c user.email=ci@local commit -qm "preview ${{ inputs.region }}"
+          git -c user.name=ci -c user.email=ci@local commit -qm "preview ${{ matrix.region }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" maps-preview
       - name: النشر
         if: inputs.publish
@@ -74,10 +100,13 @@ jobs:
           gh release view maps-v1 >/dev/null 2>&1 || gh release create maps-v1 --title "حزم الخرائط" --notes "حزم خرائط للعمل بدون إنترنت" || true
           rm -f dist/manifest.json
           gh release upload maps-v1 dist/* --clobber
+          # تحديث سريع لقائمة الحزم حتى تظهر المنطقة فورًا في التطبيق
+          mkdir -p m && gh release download maps-v1 -p '*-meta.json' -D m --clobber || true
+          python3 compose.py m && gh release upload maps-v1 m/manifest.json --clobber || true
 
   manifest:
     needs: build
-    if: inputs.publish
+    if: always() && inputs.publish
     runs-on: ubuntu-24.04
     concurrency:
       group: maps-manifest

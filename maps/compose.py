@@ -7,5 +7,6 @@ for f in sorted(glob.glob(f"{d}/*-meta.json")):
     key = m.pop("key")
     man["attribution"].update(m.pop("attribution", {}))
     man["regions"][key] = m
+man["regions"] = dict(sorted(man["regions"].items(), key=lambda kv: kv[1].get("order", 999)))
 json.dump(man, open(f"{d}/manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("regions:", list(man["regions"]))
