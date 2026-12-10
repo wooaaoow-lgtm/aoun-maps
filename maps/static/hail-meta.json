@@ -1,0 +1,47 @@
+{
+ "key": "hail",
+ "name": "منطقة حائل",
+ "bbox": [
+  39.0,
+  25.0,
+  44.5,
+  29.5
+ ],
+ "order": 10,
+ "layers": {
+  "streets": {
+   "file": "hail-streets.zip",
+   "size": 202994431,
+   "tiles": 0,
+   "minZoom": 6,
+   "maxZoom": 14
+  },
+  "satellite": {
+   "file": "hail-satellite.zip",
+   "size": 155780173,
+   "tiles": 0,
+   "minZoom": 6,
+   "maxZoom": 13
+  },
+  "terrain": {
+   "file": "hail-terrain.zip",
+   "size": 63152836,
+   "tiles": 0,
+   "minZoom": 6,
+   "maxZoom": 12
+  },
+  "labels": {
+   "file": "hail-labels.zip",
+   "size": 79876767,
+   "tiles": 0,
+   "minZoom": 6,
+   "maxZoom": 14
+  },
+  "towers": {
+   "file": "hail-towers.json",
+   "size": 58174,
+   "count": 516
+  }
+ },
+ "attribution": {}
+}

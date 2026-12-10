@@ -131,5 +131,7 @@ jobs:
                   if not os.path.exists(f):
                       json.dump({"key": k, **r, "attribution": man.get("attribution", {})}, open(f, "w", encoding="utf-8"), ensure_ascii=False)
           PY
+          # حزم ثابتة الوصف (مثل حائل المبنية قبل ملفات الوصف) — لا تضيع أبدًا
+          for f in static/*-meta.json; do [ -f "m/$(basename $f)" ] || cp "$f" m/; done
           python3 compose.py m
           gh release upload maps-v1 m/manifest.json --clobber

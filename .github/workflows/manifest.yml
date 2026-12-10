@@ -1,0 +1,26 @@
+name: تحديث قائمة الحزم فقط
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  manifest:
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: maps-manifest
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: تحديث قائمة الحزم
+        working-directory: maps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p m
+          gh release download maps-v1 -p '*-meta.json' -D m --clobber || true
+          for f in static/*-meta.json; do
+            [ -f "m/$(basename $f)" ] || { cp "$f" m/; gh release upload maps-v1 "$f" --clobber; }
+          done
+          python3 compose.py m
+          gh release upload maps-v1 m/manifest.json --clobber
+          python3 -c "import json;print(list(json.load(open('m/manifest.json'))['regions']))"
