@@ -63,8 +63,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libopengl0 libegl1 libgles2 libglx0 libcurl4 libicu74 libjpeg-turbo8 libpng16-16t64 libwebp7 libuv1t64 osmium-tool >/dev/null
-          pip install -q numpy pillow scipy
+          sudo apt-get install -y -qq xvfb libopengl0 libegl1 libgles2 libglx0 libcurl4 libicu74 libjpeg-turbo8 libpng16-16t64 libwebp7 libuv1t64 osmium-tool gdal-bin >/dev/null
+          pip install -q numpy pillow scipy opencv-python-headless
           npm install --no-audit --no-fund
           gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pmtiles.tgz
           tar xzf pmtiles.tgz pmtiles && rm pmtiles.tgz && ./pmtiles version

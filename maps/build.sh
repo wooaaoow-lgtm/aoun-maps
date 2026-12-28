@@ -64,4 +64,20 @@ export NAMES="$WORK/names.geojson"
 if has streets; then xvfb-run -a node streets.mjs "$WORK/streets.pmtiles" assets/fonts "$SPR" "$WORK/streets" "$BBOX" $S_MIN $S_MAX; fi
 if has labels; then MODE=labels xvfb-run -a node streets.mjs "$WORK/streets.pmtiles" assets/fonts "$SPR" "$WORK/labels" "$BBOX" $L_MIN $L_MAX; fi
 for p in "${PIDS[@]}"; do wait "$p"; done
+# تحسين الأقمار الصناعية بألوان طبيعية + تظليل التضاريس من Copernicus DEM (مجاني)
+if has satellite && [ "${ENHANCE:-1}" = "1" ]; then
+  python3 - "$BBOX" <<'PY'
+import math, os, subprocess, sys
+b = [float(v) for v in sys.argv[1].split(",")]
+os.makedirs("work/dem", exist_ok=True)
+for la in range(math.floor(b[1]), math.ceil(b[3])):
+    for lo in range(math.floor(b[0]), math.ceil(b[2])):
+        n = f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM"
+        f = f"work/dem/{n}.tif"
+        if not os.path.exists(f):
+            subprocess.run(["curl", "-sfL", "--retry", "3", "-o", f, f"https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{n}/{n}.tif"])
+PY
+  ls work/dem/*.tif >/dev/null 2>&1 && gdalbuildvrt -q -overwrite dem.vrt work/dem/*.tif
+  python3 enhance.py "$WORK/satellite" "$REGION"
+fi
 python3 package.py "$WORK" "$REGION" dist

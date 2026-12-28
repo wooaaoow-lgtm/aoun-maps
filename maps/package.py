@@ -1,6 +1,6 @@
 """تجميع كل طبقة في ملف zip (بدون ضغط — الصور مضغوطة أصلًا) + manifest.json
 الاستخدام: python package.py <work-dir> <region-key> <dist-dir>"""
-import json, os, sys, zipfile
+import json, os, sys, time, zipfile
 work, key, dist = sys.argv[1:4]
 regions = json.load(open(os.path.join(os.path.dirname(__file__), "regions.json"), encoding="utf-8"))
 os.makedirs(dist, exist_ok=True)
@@ -17,7 +17,7 @@ for layer in ("streets", "satellite", "terrain", "labels"):
                 rel = os.path.relpath(p, src).replace(os.sep, "/")
                 z.write(p, rel)
                 zs.add(int(rel.split("/")[0])); count += 1
-    layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs)}
+    layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs), "version": int(time.time() * 1000)}
     print(name, layers[layer], flush=True)
 import shutil
 for jl in ("towers", "water"):
@@ -34,7 +34,7 @@ old.update(layers)  # نحدّث الطبقات المبنية فقط ونبقي
 man["regions"][key] = {"name": regions[key]["name"], "bbox": regions[key]["bbox"], "order": regions[key].get("order", 999), "layers": old}
 man["attribution"] = {
     "streets": "© OpenStreetMap contributors · Protomaps",
-    "satellite": "Sentinel-2 cloudless 2016 — s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
+    "satellite": "Sentinel-2 cloudless 2016 — s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017) · تظليل التضاريس: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA",
     "terrain": "Terrain Tiles (Mapzen / AWS Open Data) — SRTM, GMTED, ETOPO1",
     "labels": "© OpenStreetMap contributors · Protomaps",
     "towers": "© OpenStreetMap contributors — قد لا تشمل كل الأبراج، وقد تختلف مواقعها",
