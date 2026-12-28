@@ -11,11 +11,13 @@ jobs:
       - name: الأدوات والبيانات
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y osmium-tool gdal-bin >/dev/null
-          pip install -q opencv-python-headless pillow numpy "matplotlib>=3.11"
-          curl -sL -o font.ttf "https://github.com/google/fonts/raw/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf"
-          curl -sL -o dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N27_00_E041_00_DEM/Copernicus_DSM_COG_10_N27_00_E041_00_DEM.tif
-          gdalbuildvrt -q dem.vrt dem.tif
-          curl -sL -o gcc.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+          set -x
+          python3 -m pip install -q --break-system-packages opencv-python-headless pillow numpy "matplotlib>=3.11"
+          curl -fsSL -o font.ttf "https://github.com/google/fonts/raw/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf"
+          if curl -fsSL -o dem.tif https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/Copernicus_DSM_COG_10_N27_00_E041_00_DEM/Copernicus_DSM_COG_10_N27_00_E041_00_DEM.tif; then gdalbuildvrt -q dem.vrt dem.tif; else
+            for x in 1213 1214 1215; do for y in 868 869 870; do curl -fsSL -o t_${x}_${y}.tif https://s3.amazonaws.com/elevation-tiles-prod/geotiff/11/$x/$y.tif; done; done; gdalbuildvrt -q dem.vrt t_*.tif; fi
+          gdalinfo dem.vrt | head -5
+          curl -fsSL -o gcc.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
           osmium extract -b 41.1,27.2,41.6,27.6 gcc.pbf -o a.pbf --overwrite
           osmium tags-filter a.pbf n/natural w/natural r/natural w/waterway n/place w/highway=track n/man_made=water_well -o f.pbf --overwrite
           osmium export f.pbf -f geojsonseq -o hail.geojsonseq --overwrite
