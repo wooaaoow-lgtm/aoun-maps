@@ -7,20 +7,46 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - name: الاستعلام
+      - name: التنزيل
         run: |
-          mkdir out && cd out
-          q() { curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=$2" -o "$1.json"; ls -la "$1.json"; }
-          R="25.5,38.5,29.0,44.0"
-          for k in 'way["waterway"="wadi"]' 'way["waterway"="stream"]' 'way["waterway"="river"]' 'node["natural"="peak"]' 'node["natural"="hill"]' 'way["natural"="ridge"]' 'nwr["natural"="valley"]' 'way["natural"="scrub"]' 'nwr["natural"="wetland"]' 'way["natural"="sand"]' 'nwr["natural"="bare_rock"]' 'node["natural"="sinkhole"]' 'node["natural"="cave_entrance"]' 'node["man_made"="water_well"]' 'node["natural"="spring"]' 'node["place"="village"]' 'node["place"="hamlet"]' 'node["place"="locality"]' 'way["highway"="track"]'; do
-            n=$(echo "$k" | tr -c 'a-z_\n' '_')
-            curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=[out:json][timeout:280];$k($R);out count;" -o "c_$n.json"
-            curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=[out:json][timeout:280];${k}[name]($R);out count;" -o "n_$n.json"
-            sleep 2
-          done
-          B="27.0,41.2,27.7,41.95"
-          q hail_named "[out:json][timeout:280];(nwr[name][natural]($B);way[name][waterway]($B);node[name][place]($B););out tags center;"
-          q hail_lines "[out:json][timeout:280];(way[waterway~\"wadi|stream|river\"]($B);way[highway=track]($B);way[natural~\"ridge|scrub|sand|wetland\"]($B););out geom;"
+          sudo apt-get -qq update && sudo apt-get -qq install -y osmium-tool >/dev/null
+          curl -sL -o gcc.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+          ls -la gcc.pbf
+          osmium extract -b 38.5,25.5,44.0,29.0 gcc.pbf -o hail.pbf --overwrite
+          osmium tags-filter hail.pbf n/natural w/natural r/natural w/waterway n/place w/highway=track n/man_made=water_well -o f.pbf --overwrite
+          osmium export f.pbf -f geojsonseq -o hail.geojsonseq --overwrite -a type,id
+          ls -la hail.geojsonseq
+      - name: التلخيص
+        run: |
+          mkdir out
+          python3 - <<'PY'
+          import json, collections
+          cnt = collections.Counter(); named = collections.Counter(); ar = collections.Counter(); samples = collections.defaultdict(list)
+          small = []
+          B = (41.2, 27.0, 41.95, 27.7)
+          for line in open("hail.geojsonseq", encoding="utf-8"):
+              f = json.loads(line.strip("\x1e"))
+              p = f["properties"]
+              for k in ("natural", "waterway", "place", "highway", "man_made"):
+                  if k in p:
+                      key = f"{k}={p[k]}"; break
+              else:
+                  continue
+              cnt[key] += 1
+              if p.get("name"): named[key] += 1
+              if p.get("name:ar") or any("\u0600" <= c <= "\u06ff" for c in p.get("name", "")): ar[key] += 1
+              if p.get("name") and len(samples[key]) < 15: samples[key].append(p["name"])
+              g = f["geometry"]
+              c = g["coordinates"]
+              pt = c if g["type"] == "Point" else (c[0] if g["type"] == "LineString" else c[0][0] if g["type"] == "Polygon" else c[0][0][0])
+              if B[0] <= pt[0] <= B[2] and B[1] <= pt[1] <= B[3]:
+                  small.append(f)
+          res = {k: {"all": cnt[k], "named": named[k], "arabic": ar[k], "samples": samples[k]} for k, _ in cnt.most_common()}
+          json.dump(res, open("out/summary.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          json.dump({"type": "FeatureCollection", "features": small}, open("out/hail_city.geojson", "w", encoding="utf-8"), ensure_ascii=False)
+          print(len(small))
+          PY
+          ls -la out
       - name: الحفظ
         run: |
           cd out
