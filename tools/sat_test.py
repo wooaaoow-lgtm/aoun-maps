@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt, matplotlib.patheffects as pe
 from matplotlib import font_manager as fm
 
 Z = int(os.environ.get("Z", 15)); N = int(os.environ.get("N", 7))
-PLACES = {"aja_inside": (27.42, 41.42, ""), "aja_nafud": (27.40, 41.29, "")} if Z == 15 else {"close_aja": (27.4256, 41.4086, ""), "close_jura": (27.4098, 41.2802, "")}
+PLACES = {"aja_inside": (27.42, 41.42, ""), "aja_nafud": (27.40, 41.29, "")} if Z == 15 else {"eox_aja": (27.42, 41.42, ""), "eox_jura": (27.40, 41.29, "")} if Z == 13 else {"close_aja": (27.4256, 41.4086, ""), "close_jura": (27.4098, 41.2802, "")}
 os.makedirs("out", exist_ok=True)
 FONT = fm.FontProperties(fname="font.ttf")
 
@@ -27,7 +27,7 @@ for key, (lat, lon, title) in PLACES.items():
     img = Image.new("RGB", (256 * N, 256 * N))
     for i in range(N):
         for j in range(N):
-            u = f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{Z}/{y0+j}/{x0+i}"
+            u = (f"https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{Z}/{y0+j}/{x0+i}.jpg" if os.environ.get("SRC") == "eox" else f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{Z}/{y0+j}/{x0+i}")
             img.paste(Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})).read())).convert("RGB"), (256 * i, 256 * j))
     W = H = 256 * N
     north, west = num2deg(x0, y0, Z); south, east = num2deg(x0 + N, y0 + N, Z)
