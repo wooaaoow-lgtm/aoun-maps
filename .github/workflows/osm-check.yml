@@ -1,0 +1,29 @@
+name: فحص معالم OpenStreetMap
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: الاستعلام
+        run: |
+          mkdir out && cd out
+          q() { curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=$2" -o "$1.json"; ls -la "$1.json"; }
+          R="25.5,38.5,29.0,44.0"
+          for k in 'way["waterway"="wadi"]' 'way["waterway"="stream"]' 'way["waterway"="river"]' 'node["natural"="peak"]' 'node["natural"="hill"]' 'way["natural"="ridge"]' 'nwr["natural"="valley"]' 'way["natural"="scrub"]' 'nwr["natural"="wetland"]' 'way["natural"="sand"]' 'nwr["natural"="bare_rock"]' 'node["natural"="sinkhole"]' 'node["natural"="cave_entrance"]' 'node["man_made"="water_well"]' 'node["natural"="spring"]' 'node["place"="village"]' 'node["place"="hamlet"]' 'node["place"="locality"]' 'way["highway"="track"]'; do
+            n=$(echo "$k" | tr -c 'a-z_\n' '_')
+            curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=[out:json][timeout:280];$k($R);out count;" -o "c_$n.json"
+            curl -s -m 300 --retry 3 https://overpass-api.de/api/interpreter --data-urlencode "data=[out:json][timeout:280];${k}[name]($R);out count;" -o "n_$n.json"
+            sleep 2
+          done
+          B="27.0,41.2,27.7,41.95"
+          q hail_named "[out:json][timeout:280];(nwr[name][natural]($B);way[name][waterway]($B);node[name][place]($B););out tags center;"
+          q hail_lines "[out:json][timeout:280];(way[waterway~\"wadi|stream|river\"]($B);way[highway=track]($B);way[natural~\"ridge|scrub|sand|wetland\"]($B););out geom;"
+      - name: الحفظ
+        run: |
+          cd out
+          git init -q -b osm-check && git config user.name bot && git config user.email bot@x
+          git add . && git commit -qm "نتائج فحص المعالم"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" osm-check
