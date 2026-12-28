@@ -22,7 +22,7 @@ jobs:
           osmium tags-filter a.pbf n/natural w/natural r/natural w/waterway n/place w/highway=track n/man_made=water_well -o f.pbf --overwrite
           osmium export f.pbf -f geojsonseq -o hail.geojsonseq --overwrite
       - name: الرسم
-        run: SRC=eox Z=13 N=4 python3 tools/sat_test.py
+        run: NAT=1 SRC=eox Z=13 N=4 python3 tools/sat_test.py
       - name: الحفظ
         run: |
           cd out && git init -q -b sat-test && git config user.name bot && git config user.email bot@x

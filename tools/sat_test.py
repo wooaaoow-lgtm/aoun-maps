@@ -39,11 +39,12 @@ for key, (lat, lon, title) in PLACES.items():
     hs = np.array(Image.open("hs.tif")).astype(np.float32) / 255.0
     a = np.array(img)
     lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB)
-    lab[..., 0] = cv2.createCLAHE(clipLimit=2.8 if Z == 15 else 3.2, tileGridSize=(8, 8)).apply(lab[..., 0])
+    NAT = os.environ.get("NAT") == "1"
+    lab[..., 0] = cv2.createCLAHE(clipLimit=(1.6 if NAT else (2.8 if Z == 15 else 3.2)), tileGridSize=(8, 8)).apply(lab[..., 0])
     b = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
-    hsv = cv2.cvtColor(b, cv2.COLOR_RGB2HSV).astype(np.float32); hsv[..., 1] = np.clip(hsv[..., 1] * (1.35 if Z == 15 else 1.4), 0, 255)
+    hsv = cv2.cvtColor(b, cv2.COLOR_RGB2HSV).astype(np.float32); hsv[..., 1] = np.clip(hsv[..., 1] * (1.0 if NAT else (1.35 if Z == 15 else 1.4)), 0, 255)
     b = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
-    shade = (0.55 + 0.6 * hs) if Z == 15 else (0.75 + 0.35 * hs)  # 0.55..1.15
+    shade = (0.8 + 0.3 * hs) if NAT else ((0.55 + 0.6 * hs) if Z == 15 else (0.75 + 0.35 * hs))  # 0.55..1.15
     c = np.clip(b * shade[..., None], 0, 255).astype(np.uint8)
     blur = cv2.GaussianBlur(c, (0, 0), 1.2 if Z == 15 else 1.6); c = cv2.addWeighted(c, 1.35 if Z == 15 else 1.6, blur, -0.35 if Z == 15 else -0.6, 0)
     Image.fromarray(c).save(f"out/{key}_2_enhanced.jpg", quality=88)
