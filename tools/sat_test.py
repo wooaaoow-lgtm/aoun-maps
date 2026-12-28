@@ -5,8 +5,8 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt, matplotlib.patheffects as pe
 from matplotlib import font_manager as fm
 
-Z = 15; N = 7
-PLACES = {"aja_inside": (27.42, 41.42, "داخل جبال أجا"), "aja_nafud": (27.40, 41.29, "طرف أجا مع النفود")}
+Z = int(os.environ.get("Z", 15)); N = int(os.environ.get("N", 7))
+PLACES = {"aja_inside": (27.42, 41.42, ""), "aja_nafud": (27.40, 41.29, "")} if Z == 15 else {"close_aja": (27.4256, 41.4086, ""), "close_jura": (27.4098, 41.2802, "")}
 os.makedirs("out", exist_ok=True)
 FONT = fm.FontProperties(fname="font.ttf")
 
@@ -39,13 +39,13 @@ for key, (lat, lon, title) in PLACES.items():
     hs = np.array(Image.open("hs.tif")).astype(np.float32) / 255.0
     a = np.array(img)
     lab = cv2.cvtColor(a, cv2.COLOR_RGB2LAB)
-    lab[..., 0] = cv2.createCLAHE(clipLimit=2.8, tileGridSize=(8, 8)).apply(lab[..., 0])
+    lab[..., 0] = cv2.createCLAHE(clipLimit=2.8 if Z == 15 else 3.2, tileGridSize=(8, 8)).apply(lab[..., 0])
     b = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
-    hsv = cv2.cvtColor(b, cv2.COLOR_RGB2HSV).astype(np.float32); hsv[..., 1] = np.clip(hsv[..., 1] * 1.35, 0, 255)
+    hsv = cv2.cvtColor(b, cv2.COLOR_RGB2HSV).astype(np.float32); hsv[..., 1] = np.clip(hsv[..., 1] * (1.35 if Z == 15 else 1.4), 0, 255)
     b = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
-    shade = 0.55 + 0.6 * hs  # 0.55..1.15
+    shade = (0.55 + 0.6 * hs) if Z == 15 else (0.75 + 0.35 * hs)  # 0.55..1.15
     c = np.clip(b * shade[..., None], 0, 255).astype(np.uint8)
-    blur = cv2.GaussianBlur(c, (0, 0), 1.2); c = cv2.addWeighted(c, 1.35, blur, -0.35, 0)
+    blur = cv2.GaussianBlur(c, (0, 0), 1.2 if Z == 15 else 1.6); c = cv2.addWeighted(c, 1.35 if Z == 15 else 1.6, blur, -0.35 if Z == 15 else -0.6, 0)
     Image.fromarray(c).save(f"out/{key}_2_enhanced.jpg", quality=88)
     # labels
     def px(lo, la):
