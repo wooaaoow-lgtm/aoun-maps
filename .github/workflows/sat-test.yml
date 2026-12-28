@@ -1,0 +1,27 @@
+name: تجربة وضوح القمر الصناعي
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: الأدوات والبيانات
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y osmium-tool gdal-bin >/dev/null
+          pip install -q opencv-python-headless pillow numpy "matplotlib>=3.11"
+          curl -sL -o font.ttf "https://github.com/google/fonts/raw/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf"
+          curl -sL -o dem.tif https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N27_00_E041_00_DEM/Copernicus_DSM_COG_10_N27_00_E041_00_DEM.tif
+          gdalbuildvrt -q dem.vrt dem.tif
+          curl -sL -o gcc.pbf https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+          osmium extract -b 41.1,27.2,41.6,27.6 gcc.pbf -o a.pbf --overwrite
+          osmium tags-filter a.pbf n/natural w/natural r/natural w/waterway n/place w/highway=track n/man_made=water_well -o f.pbf --overwrite
+          osmium export f.pbf -f geojsonseq -o hail.geojsonseq --overwrite
+      - name: الرسم
+        run: python3 tools/sat_test.py
+      - name: الحفظ
+        run: |
+          cd out && git init -q -b sat-test && git config user.name bot && git config user.email bot@x
+          git add . && git commit -qm "تجربة الوضوح" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sat-test
