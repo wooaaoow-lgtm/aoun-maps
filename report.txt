@@ -1,0 +1,8 @@
+archive: 4.8.3 (2026-12-26) -> 4.7.1 (2026-11-13)
+image: 4.15.1 (2026-12-26) -> 4.13.1 (2026-11-14)
+image_picker_android: 0.8.13+26 (2026-12-23) -> 0.8.13+25 (2026-10-02)
++ xdg_directories 1.1.0
++ yaml 3.1.4
+Changed 142 dependencies!
+27 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
