@@ -20,12 +20,12 @@ for layer in ("streets", "satellite", "terrain", "labels"):
     layers[layer] = {"file": name, "size": os.path.getsize(os.path.join(dist, name)), "tiles": count, "minZoom": min(zs), "maxZoom": max(zs), "version": int(time.time() * 1000)}
     print(name, layers[layer], flush=True)
 import shutil
-for jl in ("towers", "water"):
+for jl in ("towers", "water", "names"):
     tw = os.path.join(work, jl, f"{key}.json")
     if os.path.exists(tw):
         name = f"{key}-{jl}.json"
         shutil.copy(tw, os.path.join(dist, name))
-        layers[jl] = {"file": name, "size": os.path.getsize(tw), "count": len(json.load(open(tw, encoding="utf-8")))}
+        layers[jl] = {"file": name, "size": os.path.getsize(tw), "count": len(json.load(open(tw, encoding="utf-8"))), "version": int(time.time() * 1000)}
         print(name, layers[jl], flush=True)
 man_path = os.path.join(dist, "manifest.json")
 man = json.load(open(man_path, encoding="utf-8")) if os.path.exists(man_path) else {"version": 1, "regions": {}}
@@ -38,6 +38,7 @@ man["attribution"] = {
     "terrain": "Terrain Tiles (Mapzen / AWS Open Data) — SRTM, GMTED, ETOPO1",
     "labels": "© OpenStreetMap contributors · Protomaps",
     "towers": "© OpenStreetMap contributors — قد لا تشمل كل الأبراج، وقد تختلف مواقعها",
+    "names": "© OpenStreetMap contributors — أسماء المعالم للاسترشاد وقد تختلف",
     "water": "© OpenStreetMap contributors — مواقع المياه للاسترشاد فقط، وقد تختلف عن الواقع أو يتغير حالها. يُرجى التأكد منها ميدانيًا قبل الاعتماد عليها.",
 }
 json.dump(man, open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

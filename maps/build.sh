@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REGION="$1"; TEST="${2:-}"
-LAYERS="${LAYERS:-streets satellite terrain labels towers water}"
+LAYERS="${LAYERS:-streets satellite terrain labels towers water names}"
 # الأبراج والمياه في حزمة المملكة فقط (منعًا للتكرار في حزم المناطق)
 if [ "${REGION:-${1:-}}" != "ksa" ]; then LAYERS="${LAYERS// towers/}"; fi
 has() { [[ " $LAYERS " == *" $1 "* ]]; }
@@ -25,7 +25,7 @@ fi
 WORK="${WORK:-work/$REGION}"; mkdir -p "$WORK" dist
 
 # أسماء الجبال والأودية + أبراج الاتصالات من OpenStreetMap
-if has labels || has towers || has streets || has water; then
+if has labels || has towers || has streets || has water || has names; then
   # نسخة مخزنة من بيانات OpenStreetMap في الإصدار نفسه (أسرع ولا تُرفض)
   [ -f work/gcc.osm.pbf ] || gh release download maps-v1 -p 'osm-gcc.osm.pbf' -O work/gcc.osm.pbf 2>/dev/null || true
   if [ ! -f work/gcc.osm.pbf ]; then
@@ -44,6 +44,12 @@ if has labels || has towers || has streets || has water; then
   python3 osm.py "$WORK/feat.geojsonseq" "$WORK"
   if has towers; then mkdir -p "$WORK/towers"; cp "$WORK/towers.json" "$WORK/towers/$REGION.json"; fi
   if has water && [ "$HAS_WATER" = "1" ]; then mkdir -p "$WORK/water"; cp "$WORK/water.json" "$WORK/water/$REGION.json"; fi
+  if has names; then
+    # أسماء المعالم كنص (يرسمها التطبيق بحجم ثابت مهما قرّب العضو)
+    osmium tags-filter "$WORK/area.osm.pbf" n/place w/place r/place nwr/natural=peak,hill,ridge,valley,saddle,sand,dune,scrub,wetland,bare_rock,cave_entrance,sinkhole,heath,grassland w/waterway=wadi,river,stream r/waterway=wadi,river,stream -o "$WORK/names.osm.pbf" --overwrite
+    osmium export "$WORK/names.osm.pbf" -f geojsonseq -o "$WORK/names.geojsonseq" --overwrite
+    mkdir -p "$WORK/names" && python3 names.py "$WORK/names.geojsonseq" "$WORK/names/$REGION.json"
+  fi
 fi
 
 if has streets || has labels; then
