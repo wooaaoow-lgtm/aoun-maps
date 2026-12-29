@@ -72,7 +72,8 @@ if has labels; then MODE=labels xvfb-run -a node streets.mjs "$WORK/streets.pmti
 for p in "${PIDS[@]}"; do wait "$p"; done
 # تحسين الأقمار الصناعية بألوان طبيعية + تظليل التضاريس من Copernicus DEM (مجاني)
 if has satellite && [ "${ENHANCE:-1}" = "1" ]; then
-  python3 - "$BBOX" <<'PY'
+  SHADE=$(python3 -c "import json;print(json.load(open('regions.json'))['$REGION'].get('enhance',{}).get('shade',0.3))")
+  [ "$SHADE" != "0" ] && python3 - "$BBOX" <<'PY'
 import math, os, subprocess, sys
 b = [float(v) for v in sys.argv[1].split(",")]
 os.makedirs("work/dem", exist_ok=True)
@@ -83,7 +84,7 @@ for la in range(math.floor(b[1]), math.ceil(b[3])):
         if not os.path.exists(f):
             subprocess.run(["curl", "-sfL", "--retry", "3", "-o", f, f"https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{n}/{n}.tif"])
 PY
-  ls work/dem/*.tif >/dev/null 2>&1 && gdalbuildvrt -q -overwrite dem.vrt work/dem/*.tif
+  [ "$SHADE" != "0" ] && ls work/dem/*.tif >/dev/null 2>&1 && gdalbuildvrt -q -overwrite dem.vrt work/dem/*.tif || true
   python3 enhance.py "$WORK/satellite" "$REGION"
 fi
 python3 package.py "$WORK" "$REGION" dist
