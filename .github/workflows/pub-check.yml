@@ -1,0 +1,32 @@
+name: فحص إصدارات حزم التطبيق
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: الفحص
+        run: |
+          pip install -q pyyaml --break-system-packages || pip install -q pyyaml
+          cd tools/pub && flutter pub get >/dev/null && cp pubspec.lock lock-now.yaml && cd ../..
+          python3 tools/pub_check.py | tee tools/pub/report.txt
+          python3 - <<'PY'
+          import json
+          o = json.load(open("tools/pub/overrides.json"))
+          s = open("tools/pub/pubspec.yaml").read()
+          if o:
+              s += "\ndependency_overrides:\n" + "".join(f"  {k}: {v}\n" for k, v in o.items())
+          open("tools/pub/pubspec.yaml", "w").write(s)
+          PY
+          cd tools/pub && rm -f pubspec.lock && flutter pub get 2>&1 | tail -5 | tee -a report.txt
+      - name: الحفظ
+        run: |
+          cd tools/pub && git init -q -b pub-check && git config user.name bot && git config user.email bot@x
+          git add . && git commit -qm "نتيجة الفحص" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pub-check
